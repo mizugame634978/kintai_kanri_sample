@@ -66,6 +66,8 @@ export async function punch(db: AppDatabase, params: PunchParams): Promise<Punch
     'FORBIDDEN',
     '他の従業員の打刻を行う権限がありません',
   );
+  // 代理打刻でも、対象が同一テナントの従業員であることを確認する
+  findUserInOrganization(db, targetUserId, params.actor.organizationId);
 
   const workDate = resolveWorkDate(db, targetUserId, params.type, params.at);
   const dayRecords = loadDayRecords(db, targetUserId, workDate);
@@ -240,8 +242,7 @@ export async function getDailyDetail(
 ): Promise<DailyDetail> {
   assertCanViewUser(params.actor, params.userId);
 
-  const user = db.select().from(users).where(eq(users.id, params.userId)).get();
-  if (!user) throw new AppError('NOT_FOUND', '従業員が見つかりません');
+  const user = findUserInOrganization(db, params.userId, params.actor.organizationId);
 
   const rules = loadWorkRules(db, params.actor.organizationId);
   const records = loadDayRecords(db, params.userId, params.workDate);
@@ -282,8 +283,7 @@ export async function getMonthlyAttendance(
 ): Promise<MonthlyAttendance> {
   assertCanViewUser(params.actor, params.userId);
 
-  const user = db.select().from(users).where(eq(users.id, params.userId)).get();
-  if (!user) throw new AppError('NOT_FOUND', '従業員が見つかりません');
+  const user = findUserInOrganization(db, params.userId, params.actor.organizationId);
 
   const rules = loadWorkRules(db, params.actor.organizationId);
   const { start, end } = monthRange(params.month);
@@ -439,6 +439,26 @@ function fiscalYearStartMonth(month: string): string {
   const year = Number(yearPart);
   const m = Number(monthPart);
   return m >= 4 ? `${year}-04` : `${year - 1}-04`;
+}
+
+/**
+ * 従業員を「操作者と同一テナントに属する」条件付きで取得する。
+ * 他テナントの ID を渡された場合は存在しないものとして扱い、
+ * ID の存在有無が漏れないようにする。
+ */
+export function findUserInOrganization(
+  db: AppDatabase,
+  userId: string,
+  organizationId: string,
+) {
+  const user = db
+    .select()
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.organizationId, organizationId)))
+    .get();
+
+  if (!user) throw new AppError('NOT_FOUND', '従業員が見つかりません');
+  return user;
 }
 
 export function assertCanViewUser(actor: Actor, userId: string): void {
