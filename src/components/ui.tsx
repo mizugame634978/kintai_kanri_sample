@@ -89,10 +89,12 @@ export function StatCard({
   }[tone];
 
   return (
-    <div className="card px-4 py-3.5">
+    <div className="card px-4 py-3.5" data-testid={`stat-${label}`}>
       <p className="text-xs font-medium text-ink-500">{label}</p>
       <p className={clsx('mt-1 flex items-baseline gap-1', accent)}>
-        <span className="tabular text-2xl font-bold tracking-tight">{value}</span>
+        <span data-testid="stat-value" className="tabular text-2xl font-bold tracking-tight">
+          {value}
+        </span>
         {unit ? <span className="text-xs font-semibold text-ink-400">{unit}</span> : null}
       </p>
       {hint ? <p className="mt-1 text-xs text-ink-500">{hint}</p> : null}

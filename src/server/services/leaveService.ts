@@ -17,7 +17,11 @@ import {
 import { dayOfWeek, diffDays, eachDateInRange } from '@/domain/shared/time';
 import { AppError, assert } from './errors';
 import { createId, loadWorkRules, writeAuditLog, type Actor } from './context';
-import { assertCanViewUser, setDayType } from './attendanceService';
+import {
+  assertCanViewUser,
+  findUserInOrganization,
+  setDayType,
+} from './attendanceService';
 
 export type LeaveType = LeaveRequest['leaveType'];
 
@@ -39,6 +43,7 @@ export async function grantPaidLeave(
 ): Promise<void> {
   assert(can(params.actor.role, 'leave:grant'), 'FORBIDDEN', '有給を付与する権限がありません');
   assert(params.days > 0, 'VALIDATION_ERROR', '付与日数は 1 日以上で入力してください');
+  findUserInOrganization(db, params.userId, params.actor.organizationId);
 
   db.insert(leaveGrants)
     .values({
@@ -73,8 +78,7 @@ export async function getLeaveBalance(
 ): Promise<LeaveBalanceView> {
   assertCanViewUser(params.actor, params.userId);
 
-  const user = db.select().from(users).where(eq(users.id, params.userId)).get();
-  if (!user) throw new AppError('NOT_FOUND', '従業員が見つかりません');
+  const user = findUserInOrganization(db, params.userId, params.actor.organizationId);
 
   const grants = db
     .select()
